@@ -1,24 +1,31 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<meta
+  name="viewport"
+  content="width=device-width, initial-scale=1.0"
+>
 
 <title>Painel da Casa</title>
 
 <style>
+
 * {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  font-family: Arial, sans-serif;
   background: #10131a;
   color: white;
+  font-family: Arial, sans-serif;
 }
 
 .container {
+  width: 100%;
   max-width: 700px;
   margin: auto;
   padding: 25px 18px;
@@ -26,21 +33,21 @@ body {
 
 h1 {
   text-align: center;
-  margin-bottom: 8px;
+  margin-bottom: 5px;
 }
 
 .subtitle {
   text-align: center;
-  color: #aaa;
+  color: #9da5b4;
   margin-bottom: 25px;
 }
 
 .status {
+  background: #1b2029;
+  border-radius: 15px;
+  padding: 16px;
   text-align: center;
-  padding: 14px;
-  border-radius: 12px;
   margin-bottom: 18px;
-  background: #202530;
 }
 
 .online {
@@ -61,7 +68,6 @@ h1 {
   background: #1b2029;
   border-radius: 16px;
   padding: 20px;
-  box-shadow: 0 5px 20px rgba(0,0,0,.25);
 }
 
 .label {
@@ -71,8 +77,9 @@ h1 {
 }
 
 .value {
-  font-size: 25px;
+  font-size: 23px;
   font-weight: bold;
+  word-break: break-word;
 }
 
 .footer {
@@ -82,11 +89,14 @@ h1 {
   font-size: 13px;
 }
 
-@media(max-width:500px) {
+@media(max-width: 500px) {
+
   .grid {
     grid-template-columns: 1fr;
   }
+
 }
+
 </style>
 </head>
 
@@ -101,39 +111,55 @@ Monitoramento do ESP8266
 </div>
 
 <div class="status">
-<span class="online">● Sistema funcionando</span>
+
+<span id="systemStatus">
+🔄 Carregando...
+</span>
+
 </div>
 
 <div class="grid">
 
 <div class="card">
 <div class="label">📶 Wi-Fi</div>
-<div class="value" id="wifi">Conectado</div>
+<div class="value" id="wifi">
+--
+</div>
 </div>
 
 <div class="card">
 <div class="label">🌐 Internet</div>
-<div class="value" id="internet">Online</div>
+<div class="value" id="internet">
+--
+</div>
 </div>
 
 <div class="card">
 <div class="label">📡 Qualidade do sinal</div>
-<div class="value" id="signal">--%</div>
+<div class="value" id="signal">
+--
+</div>
 </div>
 
 <div class="card">
 <div class="label">📍 IP</div>
-<div class="value" id="ip">---</div>
+<div class="value" id="ip">
+--
+</div>
 </div>
 
 <div class="card">
 <div class="label">⏱️ Uptime</div>
-<div class="value" id="uptime">---</div>
+<div class="value" id="uptime">
+--
+</div>
 </div>
 
 <div class="card">
-<div class="label">🔄 Atualização</div>
-<div class="value" id="update">Agora</div>
+<div class="label">🔄 Última atualização</div>
+<div class="value" id="update">
+--
+</div>
 </div>
 
 </div>
@@ -144,5 +170,205 @@ Painel ESP8266
 
 </div>
 
+<script>
+
+// COLOQUE A URL DO SEU WORKER AQUI
+const API_URL =
+  "https://wispy-forest-11c7.joaozinhovictor9115.workers.dev/";
+
+
+async function atualizar() {
+
+  try {
+
+    const resposta =
+      await fetch(API_URL);
+
+    if (!resposta.ok) {
+      throw new Error("API offline");
+    }
+
+    const dados =
+      await resposta.json();
+
+    if (!dados.ok) {
+      throw new Error(
+        dados.error || "Erro na API"
+      );
+    }
+
+    document.getElementById(
+      "systemStatus"
+    ).innerHTML =
+      '<span class="online">🟢 Sistema online</span>';
+
+    const props =
+      dados.properties;
+
+    // Procurar propriedades pelo nome
+    let wifi = encontrar(
+      props,
+      "WiFiStatus"
+    );
+
+    let internet = encontrar(
+      props,
+      "internetStatus"
+    );
+
+    let signal = encontrar(
+      props,
+      "WiFiQuality"
+    );
+
+    let ip = encontrar(
+      props,
+      "ipAddress"
+    );
+
+    let uptime = encontrar(
+      props,
+      "upTime"
+    );
+
+    document.getElementById(
+      "wifi"
+    ).textContent =
+      formatarBoolean(wifi);
+
+    document.getElementById(
+      "internet"
+    ).textContent =
+      formatarBoolean(internet);
+
+    document.getElementById(
+      "signal"
+    ).textContent =
+      signal !== null
+        ? signal + "%"
+        : "--";
+
+    document.getElementById(
+      "ip"
+    ).textContent =
+      ip !== null
+        ? ip
+        : "--";
+
+    document.getElementById(
+      "uptime"
+    ).textContent =
+      formatarUptime(uptime);
+
+    document.getElementById(
+      "update"
+    ).textContent =
+      new Date().toLocaleTimeString(
+        "pt-BR"
+      );
+
+  }
+
+  catch (erro) {
+
+    document.getElementById(
+      "systemStatus"
+    ).innerHTML =
+      '<span class="offline">🔴 Não foi possível atualizar</span>';
+
+  }
+
+}
+
+
+function encontrar(lista, nome) {
+
+  if (!Array.isArray(lista)) {
+    return null;
+  }
+
+  const item =
+    lista.find(
+      p =>
+        p.name === nome ||
+        p.variableName === nome
+    );
+
+  if (!item) {
+    return null;
+  }
+
+  if (
+    item.last_value !== undefined
+  ) {
+    return item.last_value;
+  }
+
+  if (
+    item.value !== undefined
+  ) {
+    return item.value;
+  }
+
+  if (
+    item.lastValue !== undefined
+  ) {
+    return item.lastValue;
+  }
+
+  return null;
+}
+
+
+function formatarBoolean(valor) {
+
+  if (valor === true ||
+      valor === "true" ||
+      valor === 1 ||
+      valor === "1") {
+
+    return "Conectado";
+
+  }
+
+  if (valor === false ||
+      valor === "false" ||
+      valor === 0 ||
+      valor === "0") {
+
+    return "Desconectado";
+
+  }
+
+  return "--";
+}
+
+
+function formatarUptime(valor) {
+
+  if (valor === null ||
+      valor === undefined) {
+
+    return "--";
+
+  }
+
+  return String(valor);
+
+}
+
+
+// Atualiza imediatamente
+atualizar();
+
+// Atualiza a cada 10 segundos
+setInterval(
+  atualizar,
+  10000
+);
+
+</script>
+
 </body>
+
 </html>
